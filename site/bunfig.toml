@@ -1,0 +1,12 @@
+# bun reads this file for every `bun install` in site/ and lets its keys
+# override the same keys in a global ~/.bunfig.toml or
+# $XDG_CONFIG_HOME/.bunfig.toml (https://bun.com/docs/runtime/bunfig,
+# "Global vs. local").
+[install]
+# The hoisted layout puts every package under site/node_modules/<name>,
+# which scripts/check_setup.py (`require-setup`) reads to compare the
+# install with bun.lock (#824). bun's default for a project like this one
+# is already hoisted ("install.linker" on the page above), and this pins
+# it, so a global `linker = "isolated"` can't move the packages to
+# site/node_modules/.bun.
+linker = "hoisted"

@@ -34,8 +34,11 @@ approves.
   the version in each installed `package.json` with `site/bun.lock`,
   checks that every package the site needs is installed, without network,
   and names `mise run setup` when a pull brought a lock bump that the
-  install doesn't have yet (#824). The script runs on the pinned Python,
-  so `deploy.yml` installs `python` along with `bun`. `@playwright/test` is the one
+  install doesn't have yet (#824). It reads bun's hoisted layout, which
+  `site/bunfig.toml` pins over a global `~/.bunfig.toml`, and names
+  `mise run site-install` when `bun.lock` itself lacks an entry. The
+  script runs on the pinned Python, so `deploy.yml` installs `python`
+  along with `bun`. `@playwright/test` is the one
   Playwright package (the screenshot script imports `chromium` from it
   too).
 - `site/package.json` sets `"trustedDependencies": []`, so bun runs no
