@@ -6,7 +6,7 @@
 # CI pins mise to this release (`version` and `sha256` on every mise-action
 # step). This is a floor and requires at least that version locally.
 # Refresh them together: docs/agents/mise-refresh.md (`mise run mise-refresh`).
-min_version = "2026.10.18"
+min_version = "2026.12.5"
 
 [settings]
 minimum_release_age = "7d"
@@ -22,18 +22,18 @@ lockfile = true
 # The cost is that nothing here is covered by dependabot, so these go stale
 # silently. Refresh them deliberately with `mise up`, and read the diff.
 [tools]
-bun = "1.4.4"
+bun = "1.4.5"
 gitleaks = "8.30.1"
 lychee = "0.24.2"
-prek = "0.5.7"
+prek = "0.6.1"
 # Used by `mise run audit`; must match `version:` in the workflow's zizmor
 # job. Bump them together.
-zizmor = "1.31.1"
+zizmor = "1.33.1"
 # Used by `mise run lint`. actionlint shells out to shellcheck for the
 # `run:` blocks in workflows, and silently skips that half if shellcheck is
 # missing, so shellcheck is pinned here too rather than left to the host.
 actionlint = "1.7.12"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 # Two interpreters, both for `mise run examples`. The first is the current
 # Python and the `python3` on PATH. The second is the floor for the lesson
 # fixtures under site/examples/ (spec S03 "Examples"), on PATH as
@@ -41,17 +41,26 @@ shellcheck = "0.11.0"
 # every fixture must print the lesson's answer there too, and the runner
 # executes each fixture on both. Pinned here rather than fetched by uv at
 # task time so mise.lock holds its checksum like every other tool.
-python = ["3.14.8", "3.9.25"]
+python = ["3.14.10", "3.9.25"]
 # Installs the pinned Python dev tools (ruff, basedpyright, pytest) from
 # uv.lock into .venv (`mise run py-install-frozen`).
-uv = "0.13.5"
+uv = "0.13.13"
 # Prose lint (`mise run prose`). Its style packages are pinned by URL in
 # .vale.ini and fetched by `mise run prose-sync`.
 vale = "3.22.0"
 # Used by `mise run vuln`. Unlike zizmor there is no second version to
 # keep in step: the CI `vuln` job runs `mise run vuln` through mise-action,
 # so this pin is the single source of truth for local and CI alike.
-osv-scanner = "2.6.0"
+#
+# The aqua registry recipe names the SLSA provenance asset
+# (multiple.intoto.jsonl) but no signer, and mise then refuses to lock
+# 2.7.0 and later, because the new entry would have no provenance (#796).
+# The two signer options name the workflow that signs osv-scanner's
+# provenance (the certificate identity in that file) and its OIDC issuer,
+# so `mise lock` verifies it and records `provenance.slsa` again. A wrong
+# identity makes `mise lock` fail. When osv-scanner moves to another
+# slsa-github-generator release, update the tag at the end.
+osv-scanner = { version = "2.7.1", slsa_signer_identity = "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0", slsa_signer_issuer = "https://token.actions.githubusercontent.com" }
 # Used by `mise run mise-refresh` to verify the signature on a mise
 # release's SHASUMS256.txt (docs/agents/mise-refresh.md). 0.12 was
 # published on 2025-01-15, well past `minimum_release_age` above.
