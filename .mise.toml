@@ -47,7 +47,7 @@ python = ["3.15.2", "3.9.25"]
 uv = "0.13.13"
 # Prose lint (`mise run prose`). Its style packages are pinned by URL in
 # .vale.ini and fetched by `mise run prose-sync`.
-vale = "3.22.0"
+vale = "3.30.0"
 # Used by `mise run vuln`. Unlike zizmor there is no second version to
 # keep in step: the CI `vuln` job runs `mise run vuln` through mise-action,
 # so this pin is the single source of truth for local and CI alike.
@@ -395,32 +395,20 @@ run = "lychee --no-progress --config .lychee.toml ."
 # The synced `write-good` style is gitignored; this fetches it from the
 # release URL pinned in .vale.ini. Network, like `site-install-frozen`.
 #
-# After the fetch, scripts/vale_linebreaks.py rewrites each literal space in
-# the synced patterns to `\s`, so a rule matches a phrase that a line break
-# splits (issue #371). The same step runs before every `prose` run
-# (`prose-widen`), so a package synced before the script existed is
-# rewritten too.
-#
 # The first step removes .vale/styles/.vale-config/ when a package left it
 # there (issue #450): while it exists, `vale sync` unpacks into
 # .vale/styles/.vale-config/styles/ instead. So `setup`, which runs this
-# task when `prose-check-packages` fails, repairs such a checkout.
+# task when `prose-check-packages` fails, repairs such a checkout. The last
+# step removes it again: since Vale 3.30, `vale sync` writes
+# .vale/styles/.vale-config/sync/stamp for its `--if-needed` option, which
+# no task here uses, and `prose-check-packages` rejects the directory.
 [tasks.prose-sync]
 description = "Fetch the pinned Vale style packages (network)"
 run = [
   "scripts/prose_eval.py --clear-config-dir",
   "vale sync",
-  "scripts/vale_linebreaks.py .vale.ini .vale-extended.ini",
+  "scripts/prose_eval.py --clear-config-dir",
 ]
-
-# Rewrites the literal spaces in the synced Vale patterns to `\s`
-# (scripts/vale_linebreaks.py, issue #371). Local, and a second run changes
-# nothing. A package that is not synced is skipped, and
-# `prose-check-packages` reports it.
-[tasks.prose-widen]
-description = "Make the synced Vale rules match across a line break"
-hide = true
-run = "scripts/vale_linebreaks.py .vale.ini .vale-extended.ini"
 
 # Runs before `prose` and `prose-extended` (`depends`). The synced styles
 # are gitignored, and in a fresh clone or worktree Vale otherwise runs with
@@ -474,7 +462,7 @@ run = "scripts/vale_configs.py"
 # The `[*.{yaml,yml}]` section still selects the rules by file name.
 [tasks.prose]
 description = "Vale prose lint over Markdown, MDX and the site data YAML. Errors gate; warnings advise."
-depends = ["prose-check-packages", "prose-check-configs", "prose-widen"]
+depends = ["prose-check-packages", "prose-check-configs"]
 run = """
 set -e
 files=$(git ls-files --cached --others --exclude-standard -- '*.md' '*.mdx' ':!site/examples/**' ':!docs/prose/reports/**' ':!CLAUDE.md' ':!CODE_OF_CONDUCT.md')
@@ -494,7 +482,7 @@ vale --minAlertLevel=error --ext=.md $yaml
 # Run it every so often and rewrite the sentences that hide who does what.
 [tasks.prose-extended]
 description = "Vale prose lint with the extended (passive-voice) rules; advisory only"
-depends = ["prose-check-packages", "prose-check-configs", "prose-widen"]
+depends = ["prose-check-packages", "prose-check-configs"]
 run = """
 set -e
 files=$(git ls-files --cached --others --exclude-standard -- '*.md' '*.mdx' ':!site/examples/**' ':!docs/prose/reports/**' ':!CLAUDE.md' ':!CODE_OF_CONDUCT.md')
@@ -519,25 +507,15 @@ vale --no-exit --config .vale-extended.ini --ext=.md $yaml
 description = "Fetch the Vale packages pinned in .vale-eval.ini, for prose-eval and prose-metrics (network)"
 run = [
   "vale sync --config .vale-eval.ini",
-  "scripts/vale_linebreaks.py .vale-eval.ini",
   "scripts/prose_eval.py --clear-config-dir",
 ]
 
-# The eval side of `prose-widen`, for a package synced before
-# scripts/vale_linebreaks.py existed.
-[tasks.prose-widen-eval]
-description = "Make the synced Vale eval rules match across a line break"
-hide = true
-run = "scripts/vale_linebreaks.py .vale-eval.ini"
-
 [tasks.prose-eval]
 description = "Collect every hit of a Vale package for review: mise run prose-eval -- <package>"
-depends = ["prose-widen-eval"]
 run = "scripts/prose_eval.py"
 
 [tasks.prose-metrics]
 description = "Score every file on a Vale metric package (Readability) for docs/prose/reports"
-depends = ["prose-widen-eval"]
 run = "scripts/prose_metrics.py"
 
 # Python quality tools (ruff, basedpyright, pytest) for scripts/, tests/ and
