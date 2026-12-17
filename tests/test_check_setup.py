@@ -218,9 +218,43 @@ def test_a_missing_required_package_fails(site: Path, removed: str, key: str) ->
     assert messages(site) == [f"site/node_modules lacks {key}."]
 
 
-def test_a_root_dependency_without_a_lock_entry_fails(site: Path) -> None:
+def test_a_root_dependency_without_a_lock_entry_names_site_install(site: Path) -> None:
     edit_lock(site, '"cspell": "10.7.0",\n      },', '"cspell": "10.7.0",\n "gone": "1",\n      },')
-    assert messages(site) == ["site/node_modules lacks gone."]
+    assert check_setup.node_problems(site) == [
+        check_setup.Problem(
+            "site/bun.lock has no entry for the site -> gone.", check_setup.BUN_LOCK_HINT
+        )
+    ]
+
+
+def test_a_dependency_without_a_lock_entry_names_site_install(site: Path) -> None:
+    edit_lock(site, '"yargs": "^17" }', '"yargs": "^17", "gone": "1" }')
+    [problem] = check_setup.node_problems(site)
+    assert problem.message == "site/bun.lock has no entry for @commitlint/cli -> gone."
+    assert problem.fix == check_setup.BUN_LOCK_HINT
+    assert "mise run site-install" in problem.fix
+
+
+def test_a_peer_or_optional_dependency_without_a_lock_entry_passes(site: Path) -> None:
+    edit_lock(site, '"maybe-peer": "1" }', '"maybe-peer": "1", "no-provider": "1" }')
+    edit_lock(site, '"opt-plain": "1" } }', '"opt-plain": "1", "elsewhere": "1" } }')
+    assert messages(site) == []
+
+
+def test_the_isolated_layout_stops_with_its_own_fix(site: Path) -> None:
+    (site / "node_modules" / ".bun" / "yargs@18.2.0").mkdir(parents=True)
+    assert check_setup.node_problems(site) == [
+        check_setup.Problem(
+            "site/node_modules has bun's isolated layout (site/node_modules/.bun), "
+            "and this check reads the hoisted one.",
+            "Remove site/node_modules and run 'mise run setup'.",
+        )
+    ]
+
+
+def test_the_site_pins_the_hoisted_layout() -> None:
+    config = tomllib.loads((REPO_ROOT / "site" / "bunfig.toml").read_text(encoding="utf-8"))
+    assert config["install"]["linker"] == "hoisted"
 
 
 def test_optional_platform_and_unreached_packages_may_be_absent(site: Path) -> None:
@@ -470,6 +504,22 @@ def test_a_lock_that_differs_from_the_project_names_py_install(project: Path) ->
     assert problem.message.startswith("`uv lock --check --offline` said:")
     assert problem.fix == check_setup.RELOCK_HINT
     assert "mise run py-install" in problem.fix
+
+
+def test_another_uv_lock_failure_shows_uv_and_a_neutral_hint(project: Path) -> None:
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text(encoding="utf-8") + "garbage[\n", encoding="utf-8")
+    [problem] = check_setup.python_problems(project, interpreter("python3"), ())
+    assert problem.message.startswith("`uv lock --check --offline` said:")
+    assert "pyproject.toml" in problem.message
+    assert problem.fix == check_setup.UV_FAILED_HINT
+
+
+def test_a_package_missing_from_the_offline_cache_gets_the_neutral_hint(project: Path) -> None:
+    write_pyproject(project, "3.0")
+    [problem] = check_setup.python_problems(project, interpreter("python3"), ())
+    assert "tiny" in problem.message
+    assert problem.fix == check_setup.UV_FAILED_HINT
 
 
 def test_a_missing_or_non_executable_hook_bin_fails(project: Path) -> None:

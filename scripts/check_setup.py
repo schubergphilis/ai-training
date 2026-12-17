@@ -11,7 +11,9 @@ CI no longer runs. `require-setup` and `require-py-setup` in .mise.toml run
 this script, and it stops with the task that fixes the install instead.
 Neither check uses the network.
 
-- `node` compares site/node_modules with site/bun.lock:
+- `node` compares site/node_modules with site/bun.lock. It reads bun's
+  hoisted layout, which site/bunfig.toml selects, and stops on the
+  isolated layout (site/node_modules/.bun):
   - Every package that is installed at a path bun.lock names must have the
     version bun.lock records.
   - Every package that bun.lock reaches from the site's dependencies
@@ -19,10 +21,14 @@ Neither check uses the network.
     installed. A package reached only through `optionalDependencies` or an
     optional peer may be absent, and so may a package with `os`, `cpu` or
     `libc` in its entry: bun leaves those out on other platforms.
+  - Every `dependencies` entry must resolve to a bun.lock entry. One that
+    doesn't means bun.lock itself is incomplete.
   - The hook and site binaries in node_modules/.bin must be executable.
 - `python` compares .venv with uv.lock and the pinned `python3`:
   - `uv lock --check --offline` first, because a uv.lock that differs from
     pyproject.toml needs `mise run py-install`, which `setup` can't replace.
+    Any other failure of that command (a package missing from uv's offline
+    cache, a pyproject.toml that doesn't parse) is shown with uv's message.
   - The version of .venv/bin/python against the version of the `python3`
     on PATH, which is the first `python` entry of .mise.toml [tools].
   - `uv sync` with the flags of `py-install-frozen` plus `--check
@@ -58,6 +64,17 @@ RELOCK_HINT = (
     "uv.lock differs from pyproject.toml, so 'mise run setup' can't fix it. Run "
     "'mise run py-install' to update uv.lock, and commit it with pyproject.toml."
 )
+UV_FAILED_HINT = "uv could not check uv.lock without network. Fix what uv reports above."
+BUN_LOCK_HINT = (
+    "site/bun.lock is incomplete, so 'mise run setup' can't fix it. Run "
+    "'mise run site-install' to update it, and commit site/bun.lock."
+)
+ISOLATED_HINT = "Remove site/node_modules and run 'mise run setup'."
+
+# What `uv lock --check` prints when uv.lock differs from pyproject.toml:
+# "error: The lockfile at `uv.lock` needs to be updated, but `--check` was
+# provided." (uv 0.13.13; no uv docs page quotes it).
+UV_STALE_LOCK = "needs to be updated"
 
 # The binaries the site tasks and the prek hooks run by name, so a missing
 # link fails here instead of as "Script not found" from bun.
@@ -250,24 +267,45 @@ def root_dependencies(lock: dict[str, object]) -> list[str]:
     return names
 
 
-def dependency_edges(metadata: dict[str, object]) -> list[tuple[str, bool]]:
-    """Each dependency name in an entry's metadata, with True when it is required."""
+class Edge(NamedTuple):
+    """One dependency of a bun.lock entry."""
+
+    name: str
+    # The package must be installed (a dependency or a required peer).
+    required: bool
+    # bun.lock must have an entry for it (a `dependencies` entry). A peer
+    # can resolve to nothing when no package in the tree provides it.
+    locked: bool
+
+
+def dependency_edges(metadata: dict[str, object]) -> list[Edge]:
+    """Each dependency in an entry's metadata."""
     optional_peers = {str(name) for name in as_list(metadata.get("optionalPeers")) or []}
-    edges: list[tuple[str, bool]] = []
-    edges.extend((name, True) for name in as_dict(metadata.get("dependencies")) or {})
-    edges.extend((name, False) for name in as_dict(metadata.get("optionalDependencies")) or {})
+    edges: list[Edge] = []
+    edges.extend(Edge(name, True, True) for name in as_dict(metadata.get("dependencies")) or {})
     edges.extend(
-        (name, name not in optional_peers)
+        Edge(name, False, False) for name in as_dict(metadata.get("optionalDependencies")) or {}
+    )
+    edges.extend(
+        Edge(name, name not in optional_peers, False)
         for name in as_dict(metadata.get("peerDependencies")) or {}
     )
     return edges
 
 
-def missing_packages(
-    lock: dict[str, object], packages: dict[str, object], node_modules: Path
-) -> list[str]:
-    """The bun.lock keys that a required dependency reaches but that are not installed."""
+class Walk(NamedTuple):
+    """What the walk of bun.lock from the site's dependencies found."""
+
+    # bun.lock keys that a required edge reaches but that are not installed.
+    missing: list[str]
+    # `<dependent> -> <name>` for a `dependencies` entry with no bun.lock entry.
+    unlocked: list[str]
+
+
+def walk_lock(lock: dict[str, object], packages: dict[str, object], node_modules: Path) -> Walk:
+    """Walk bun.lock from the root workspace through the installed packages."""
     missing: list[str] = []
+    unlocked: list[str] = []
     # Key -> whether a required edge reached it. A key reached first through
     # an optional edge is visited again when a required edge reaches it.
     seen: dict[str, bool] = {}
@@ -275,7 +313,7 @@ def missing_packages(
     for name in root_dependencies(lock):
         key = resolve(packages, "", name)
         if key is None:
-            missing.append(name)
+            unlocked.append(f"the site -> {name}")
         else:
             queue.append((key, True))
     while queue:
@@ -289,11 +327,13 @@ def missing_packages(
             if required and not platform_only:
                 missing.append(key)
             continue
-        for name, edge_required in dependency_edges(metadata):
-            child = resolve(packages, key, name)
+        for edge in dependency_edges(metadata):
+            child = resolve(packages, key, edge.name)
             if child is not None:
-                queue.append((child, edge_required))
-    return sorted(set(missing))
+                queue.append((child, edge.required))
+            elif edge.locked:
+                unlocked.append(f"{key} -> {edge.name}")
+    return Walk(sorted(set(missing)), sorted(set(unlocked)))
 
 
 def node_problems(site: Path) -> list[Problem]:
@@ -301,14 +341,28 @@ def node_problems(site: Path) -> list[Problem]:
     node_modules = site / "node_modules"
     if not node_modules.is_dir():
         return [Problem("site/node_modules is missing.")]
+    if (node_modules / ".bun").is_dir():
+        # A global ~/.bunfig.toml can't cause this, because site/bunfig.toml
+        # overrides it, but `bun install --linker isolated` can.
+        return [
+            Problem(
+                "site/node_modules has bun's isolated layout (site/node_modules/.bun), "
+                "and this check reads the hoisted one.",
+                ISOLATED_HINT,
+            )
+        ]
     lock = read_bun_lock(site / "bun.lock")
     packages = as_dict(lock.get("packages"))
     if packages is None:
         raise SetupError("site/bun.lock has no `packages` object")
     problems: list[Problem] = []
-    missing = missing_packages(lock, packages, node_modules)
-    if missing:
-        problems.append(Problem(f"site/node_modules lacks {listed(missing)}."))
+    walk = walk_lock(lock, packages, node_modules)
+    if walk.unlocked:
+        problems.append(
+            Problem(f"site/bun.lock has no entry for {listed(walk.unlocked)}.", BUN_LOCK_HINT)
+        )
+    if walk.missing:
+        problems.append(Problem(f"site/node_modules lacks {listed(walk.missing)}."))
     bins = [name for name in NODE_BINS if not is_executable(node_modules / ".bin" / name)]
     if bins:
         problems.append(Problem(f"site/node_modules/.bin lacks an executable {', '.join(bins)}."))
@@ -368,7 +422,9 @@ def python_problems(
     lock = run_uv(UV_LOCK_CHECK, project)
     if lock.returncode != 0:
         joined = " ".join(UV_LOCK_CHECK)
-        return [Problem(f"`{joined}` said:\n{uv_output(lock)}", RELOCK_HINT)]
+        output = uv_output(lock)
+        hint = RELOCK_HINT if UV_STALE_LOCK in output else UV_FAILED_HINT
+        return [Problem(f"`{joined}` said:\n{output}", hint)]
     venv = project / ".venv"
     if not venv.is_dir():
         return [Problem(".venv is missing.")]
