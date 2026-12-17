@@ -101,30 +101,26 @@ echo "setup: done"
 
 # A `depends` of every task that runs a tool from site/node_modules. In a
 # fresh worktree it stops with the task to run instead of "Script not
-# found" from bun. Checks one binary, so it costs nothing.
+# found" from bun, and after a pull of a site/bun.lock bump it stops
+# instead of running the old tool (#824). scripts/check_setup.py compares
+# the installed package.json versions with bun.lock, without network, in
+# about 0.2 seconds.
 [tasks.require-setup]
-description = "Fail with a pointer to `mise run setup` when site/node_modules is missing"
+description = "Fail with a pointer to `mise run setup` when site/node_modules is missing or differs from site/bun.lock"
 hide = true
-run = """
-if [ ! -x site/node_modules/.bin/astro ] || [ ! -x site/node_modules/.bin/cspell ]; then
-  echo "site/node_modules is missing or incomplete. Run 'mise run setup' first." >&2
-  exit 1
-fi
-"""
+run = "scripts/check_setup.py node"
 
 # A `depends` of `lint`. The prek hooks run mdformat and ruff from .venv
-# (prek.toml header), and without it prek fails with a missing executable
-# instead of naming the task to run. The Python tasks use `uv run --locked`,
-# which installs .venv itself, so they don't need this.
+# (prek.toml header). Without this check prek fails with a missing
+# executable in a fresh worktree, and after a pull of a uv.lock bump or a
+# move of the python pin it runs the old tool (#824). scripts/check_setup.py
+# runs `uv sync --check --offline` with the flags of `py-install-frozen`,
+# without network, in about 0.2 seconds. The Python tasks use
+# `uv run --locked`, which syncs .venv itself, so they don't need this.
 [tasks.require-py-setup]
-description = "Fail with a pointer to `mise run setup` when .venv is missing"
+description = "Fail with a pointer to `mise run setup` when .venv is missing or differs from uv.lock or the python pin"
 hide = true
-run = """
-if [ ! -x .venv/bin/mdformat ] || [ ! -x .venv/bin/ruff ]; then
-  echo ".venv is missing or incomplete. Run 'mise run setup' first." >&2
-  exit 1
-fi
-"""
+run = "scripts/check_setup.py python"
 
 # Deliberately NOT --frozen-lockfile: this is the task you run while
 # actually changing dependencies, and it is allowed to update bun.lock.
@@ -553,9 +549,14 @@ run = "scripts/prose_metrics.py"
 description = "uv sync of the Python dev tools; may update uv.lock"
 run = "uv sync --all-groups"
 
+# `--python python3` builds .venv with the pinned interpreter (the first
+# entry of `python` in [tools]) and replaces a .venv built with another one.
+# Without it uv keeps any .venv that satisfies `requires-python`, so a moved
+# pin never reached .venv (#824). `require-py-setup` checks with the same
+# flags (UV_SYNC in scripts/check_setup.py).
 [tasks.py-install-frozen]
 description = "uv sync of the Python dev tools, failing if uv.lock is out of date"
-run = "uv sync --all-groups --locked"
+run = 'uv sync --all-groups --locked --python "$(command -v python3)"'
 
 [tasks.py-lint]
 description = "ruff check + ruff format --check over every .py file"
