@@ -1,5 +1,5 @@
 # Python quality tooling for this repo. There is no package to build: the
-# Python here is the standalone helpers in scripts/ (Python 3.14, standard
+# Python here is the standalone helpers in scripts/ (Python 3.15, standard
 # library only) and the lesson example fixtures under site/examples/ (Python
 # 3.9+, read and copied by learners). This file configures ruff,
 # basedpyright and pytest for both, and uv pins the tools in uv.lock.
@@ -8,7 +8,7 @@
 name = "ai-training"
 version = "0.0.0"
 description = "Tooling metadata for the ai-training repo; not a package"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE-CODE"]
 dependencies = []
@@ -34,12 +34,12 @@ package = false
 exclude-newer = "1 week"
 
 # One config serves two audiences. This section is the strict set for
-# scripts/ and tests/ (ours, Python 3.14). site/examples/ruff.toml extends it
+# scripts/ and tests/ (ours, Python 3.15). site/examples/ruff.toml extends it
 # and lowers `target-version` to py39, so the UP (pyupgrade) rules never push
 # syntax a learner's older interpreter rejects. Do not add a third config.
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py315"
 extend-exclude = ["site/node_modules", "site/dist"]
 
 [tool.ruff.lint]
@@ -62,7 +62,7 @@ known-first-party = ["agent_hooks", "branch_cleanup", "harness_metrics", "mise_r
 # because basedpyright has no per-directory typeCheckingMode. `mise run
 # py-typecheck` runs both.
 [tool.basedpyright]
-pythonVersion = "3.14"
+pythonVersion = "3.15"
 typeCheckingMode = "strict"
 include = ["scripts", "tests"]
 # The tests import the scripts as modules, the same way pytest's
