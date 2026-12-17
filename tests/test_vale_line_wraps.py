@@ -95,8 +95,9 @@ def test_rule_fires_on_the_same_hit_on_one_line(tmp_path: pathlib.Path, rule: st
 # space after `.` or `,` into `\\s`, and before or after the conjunction
 # of a series.
 SPLIT_AFTER_PUNCTUATION = [
-    ("ai-tells.StackedAnaphora", "No retries.\nNo backoff. No timeout either."),
-    ("ai-tells.StackedAnaphora", "No retries. No backoff.\nNo timeout either."),
+    # Each case has one possible match, and it spans the break.
+    ("ai-tells.StackedAnaphora", "No retries.\nNo backoff."),
+    ("ai-tells.StackedAnaphora", "No retries,\nno backoff, no timeout."),
     ("House.VerbTricolon", "It reads files,\nedits them, and runs commands."),
     ("House.VerbTricolon", "It reads files, edits them,\nand runs commands."),
     ("House.VerbTricolon", "It reads files, edits them, and\nruns commands."),
@@ -109,6 +110,7 @@ def test_rule_fires_on_a_hit_split_right_after_punctuation(
     tmp_path: pathlib.Path, rule: str, text: str
 ) -> None:
     assert rule in _vale(tmp_path, rule, text)
+    assert rule in _vale(tmp_path / "one-line", rule, text.replace("\n", " "))
 
 
 # A `substitution` rule's swap key with a space in it ("is not" in
