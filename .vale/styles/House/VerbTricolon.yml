@@ -8,9 +8,11 @@
 # model, and its learners" is three possessives, not three verbs, and nouns
 # end in -s as often as verbs do. "It" joins the pronoun subjects so "it
 # reads files, edits them, and runs commands" still fires. Decided in
-# docs/prose/README.md. Unlike the other House rules, its patterns still use
-# literal spaces, so a series split by a line break passes. With `\s` the
-# rule reports 137 lesson sentences, most of them noun lists (issue #441).
+# docs/prose/README.md. Unlike the other House rules, its patterns use
+# literal spaces. Vale 3.28.1 and later matches a literal space across a
+# line wrap, so a series split by a line break fires too. That makes the
+# rule report hundreds of lesson sentences, most of them noun lists, so it
+# is at `warning` in the lessons until issue #441 tightens it (#847).
 extends: existence
 message: "Tricolon: '%s'. Three parallel verbs in series. Restructure or vary the count."
 level: warning

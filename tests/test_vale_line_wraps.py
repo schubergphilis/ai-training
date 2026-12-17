@@ -49,17 +49,21 @@ SPLIT_HITS = {
 }
 
 
-def _vale(tmp_path: pathlib.Path, rule: str, text: str) -> list[str]:
+def _vale(tmp_path: pathlib.Path, rule: str, text: str, rule_text: str = "") -> list[str]:
     """The checks that fire on `text` with only `rule` on, at error.
 
-    A package rule is used as synced, and a House rule as committed.
+    A package rule is used as synced, and a House rule as committed, unless
+    `rule_text` gives the rule file to use instead.
     """
     style, name = rule.split(".")
     styles = tmp_path / "styles"
     (styles / style).mkdir(parents=True, exist_ok=True)
     source = STYLES / style / f"{name}.yml"
     assert source.is_file(), f"{source} is missing: run 'mise run setup'"
-    shutil.copy(source, styles / style / f"{name}.yml")
+    if rule_text:
+        (styles / style / f"{name}.yml").write_text(rule_text)
+    else:
+        shutil.copy(source, styles / style / f"{name}.yml")
     (tmp_path / ".vale.ini").write_text(
         f"StylesPath = styles\nMinAlertLevel = suggestion\n[*.md]\n{rule} = error\n"
     )
@@ -85,6 +89,61 @@ def test_rule_fires_on_a_hit_split_over_two_lines(tmp_path: pathlib.Path, rule: 
 def test_rule_fires_on_the_same_hit_on_one_line(tmp_path: pathlib.Path, rule: str) -> None:
     text = SPLIT_HITS[rule]
     assert rule in _vale(tmp_path, rule, text.replace("\n", " "))
+
+
+# A line break right after punctuation, where the old rewrite turned the
+# space after `.` or `,` into `\\s`, and before or after the conjunction
+# of a series.
+SPLIT_AFTER_PUNCTUATION = [
+    ("ai-tells.StackedAnaphora", "No retries.\nNo backoff. No timeout either."),
+    ("ai-tells.StackedAnaphora", "No retries. No backoff.\nNo timeout either."),
+    ("House.VerbTricolon", "It reads files,\nedits them, and runs commands."),
+    ("House.VerbTricolon", "It reads files, edits them,\nand runs commands."),
+    ("House.VerbTricolon", "It reads files, edits them, and\nruns commands."),
+    ("House.VerbTricolon", "It reads files, edits them,\nor runs commands."),
+]
+
+
+@pytest.mark.parametrize(("rule", "text"), SPLIT_AFTER_PUNCTUATION)
+def test_rule_fires_on_a_hit_split_right_after_punctuation(
+    tmp_path: pathlib.Path, rule: str, text: str
+) -> None:
+    assert rule in _vale(tmp_path, rule, text)
+
+
+# A `substitution` rule's swap key with a space in it ("is not" in
+# Google.Contractions, at `warning` in .vale.ini).
+@pytest.mark.parametrize("text", ["The file is not ready.", "The file is\nnot ready."])
+def test_a_multi_word_swap_key_matches_across_a_line_break(
+    tmp_path: pathlib.Path, text: str
+) -> None:
+    assert _vale(tmp_path, "Google.Contractions", text) == ["Google.Contractions"]
+
+
+# An `exceptions` entry with a space in it ("no longer" in
+# ai-tells.ContrastiveNegation). The rule matches the split text, and the
+# entry drops the match on one line and split. Without the exceptions the
+# split text fires, so the entry is what keeps it quiet.
+def _without_exceptions(rule_text: str) -> str:
+    head, _, rest = rule_text.partition("exceptions:\n")
+    assert rest, "the rule has no exceptions block"
+    lines = rest.splitlines(keepends=True)
+    while lines and lines[0].startswith(("  ", "\n")):
+        lines.pop(0)
+    return head + "".join(lines)
+
+
+@pytest.mark.parametrize("text", ["It passed, no longer broken.", "It passed, no\nlonger broken."])
+def test_a_multi_word_exception_applies_across_a_line_break(
+    tmp_path: pathlib.Path, text: str
+) -> None:
+    rule = "ai-tells.ContrastiveNegation"
+    source = (STYLES / "ai-tells" / "ContrastiveNegation.yml").read_text(encoding="utf-8")
+    assert '  - "no longer"\n' in source
+    assert _vale(tmp_path / "with", rule, text) == []
+    bare = _without_exceptions(source)
+    assert "no longer" not in bare
+    assert _vale(tmp_path / "without", rule, text, rule_text=bare) == [rule]
 
 
 def test_a_literal_space_in_a_rule_matches_a_line_break(tmp_path: pathlib.Path) -> None:
