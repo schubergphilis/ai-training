@@ -4,8 +4,8 @@
 # And the match is case-sensitive, so only the capitalized, sentence-initial
 # form fires ("Notably, ...", "Hence ..."); the mid-sentence "and thus" or
 # "similarly sized" is not the tell. Decided in docs/prose/README.md.
-# Each space in a pattern is `\s`, so a phrase split by a line break still
-# matches (issue #371, scripts/vale_linebreaks.py).
+# Each space in a pattern is `\s` (issue #371). Vale 3.28.1 and later
+# also matches a literal space across a line wrap (issue #795).
 extends: existence
 message: "Sentence-initial transition: '%s'. Delete it, or join with 'and', 'but', or 'so'."
 level: warning

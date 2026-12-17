@@ -5,8 +5,8 @@
 # `exceptions` key, so the vocabulary accept list can't exempt the phrase,
 # hence the copy. Everything else is the upstream rule; the comments below
 # are the upstream author's. Decided in docs/prose/README.md.
-# Each space in a pattern is `\s`, so a phrase split by a line break still
-# matches (issue #371, scripts/vale_linebreaks.py).
+# Each space in a pattern is `\s` (issue #371). Vale 3.28.1 and later
+# also matches a literal space across a line wrap (issue #795).
 ---
 extends: existence
 message: "Idiom: '%s'. State the literal outcome instead."
