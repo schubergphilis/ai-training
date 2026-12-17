@@ -51,8 +51,10 @@ shows what Vale does, the rule names the file:
   run would drop a ` #` or ` ;` inline comment (`SpaceBeforeInlineComment`
   in `shadowLoad`). On a continued value the ini library returns before
   that step and keeps the ` #` (`readValue` in the parser.go above). The
-  configs keep their comments on lines of their own, so neither case
-  comes up.
+  configs keep their comments on lines of their own, except a rule level
+  that carries its reason on the same line (`= warning # #847: ...`). This
+  script reads that comment as part of the value, so the two configs must
+  carry the same comment for such a rule.
 
 Usage: scripts/vale_configs.py [base-ini] [extended-ini]
 """
