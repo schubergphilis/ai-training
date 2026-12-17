@@ -75,14 +75,14 @@ jobs:
           fi
 
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           # CI pins the mise binary: `sha256` is the hash of the extracted
           # `mise/bin/mise` from the linux-x64 archive. `.mise.toml`
           # `min_version` requires at least this version. Refresh them
           # together (docs/agents/mise-refresh.md).
-          version: 2026.10.18
-          sha256: e97c38973336aa2ff350fea50f47b412b266fe263b102b7200ff1e9b118c6942
+          version: 2026.12.5
+          sha256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
           install: true
           cache: true
 
@@ -180,14 +180,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           # CI pins the mise binary: `sha256` is the hash of the extracted
           # `mise/bin/mise` from the linux-x64 archive. `.mise.toml`
           # `min_version` requires at least this version. Refresh them
           # together (docs/agents/mise-refresh.md).
-          version: 2026.10.18
-          sha256: e97c38973336aa2ff350fea50f47b412b266fe263b102b7200ff1e9b118c6942
+          version: 2026.12.5
+          sha256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
           install: true
           cache: true
 
@@ -237,14 +237,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           # CI pins the mise binary: `sha256` is the hash of the extracted
           # `mise/bin/mise` from the linux-x64 archive. `.mise.toml`
           # `min_version` requires at least this version. Refresh them
           # together (docs/agents/mise-refresh.md).
-          version: 2026.10.18
-          sha256: e97c38973336aa2ff350fea50f47b412b266fe263b102b7200ff1e9b118c6942
+          version: 2026.12.5
+          sha256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
           # Only the scanner: the whole [tools] set is two CPythons, bun,
           # vale and more, for one binary this job needs.
           install_args: osv-scanner
@@ -266,13 +266,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Audit GitHub Actions workflows (zizmor)
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
           # Pin the version: the action's default is "latest", so a zizmor
           # release could turn CI red on its own. Keep in step with
           # `zizmor` in .mise.toml, which is what `mise run audit` uses.
-          version: "1.31.1"
+          version: "1.33.1"
           # `collect` is deliberately unset. The action's default already
           # covers workflows, composite actions, .github/dependabot.yml and
           # .pre-commit-config.yaml, while honouring .gitignore. Do not set
