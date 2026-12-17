@@ -113,7 +113,7 @@ jobs:
         run: mise run py-install-frozen
 
       # The synced Vale styles are gitignored. Fetch them before the Python
-      # tests, which run Vale on the synced rules (tests/test_vale_linebreaks.py),
+      # tests, which run Vale on the synced rules (tests/test_vale_line_wraps.py),
       # and before the prose lint.
       - name: Fetch Vale styles
         run: mise run prose-sync

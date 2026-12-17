@@ -109,6 +109,9 @@ __pycache__/
 .vale/styles/ai-tells/
 # Shipped inside the ai-tells zip.
 .vale/styles/config/templates/
+# Tree-sitter grammars that `vale sync` installs since Vale 3.27 (here the
+# YAML one, for the `[*.{yaml,yml}]` section).
+.vale/styles/config/grammars/
 # Harper (vale-cli/Harper), pinned in .vale-eval.ini only. Its zip also
 # ships a .vale-config and a dictionary.
 .vale/styles/Harper/

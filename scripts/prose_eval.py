@@ -16,8 +16,8 @@ The second form only runs that check, for the named configs, and is what
 the `prose-check-packages` task in .mise.toml runs before `prose` and
 `prose-extended`, so one parser reads every Vale config here. It also
 fails when .vale/styles/.vale-config/ exists (issue #450).
-The third form removes that one directory, and `prose-eval-sync` runs it
-after its `vale sync`.
+The third form removes that one directory, and `prose-sync` and
+`prose-eval-sync` run it after their `vale sync`.
 """
 
 import collections
@@ -60,8 +60,10 @@ CLEAR_FLAG = "--clear-config-dir"
 # `BasedOnStyles = Harper` for `[*]`. Left in place after
 # `prose-eval-sync`, it makes the next `vale sync` unpack into
 # `.vale/styles/.vale-config/styles/` and adds Harper to every lint run
-# (issue #450). None of the configs here relies on a package's `.vale.ini`,
-# so the directory is removed after the eval sync and the check rejects it.
+# (issue #450). Since Vale 3.30 every `vale sync` also writes a
+# `sync/stamp` file there for `vale sync --if-needed`. None of the configs
+# here relies on a package's `.vale.ini` or on that stamp, so the directory
+# is removed after each sync and the check rejects it.
 CONFIG_DIR = STYLES / ".vale-config"
 CLEAR_COMMAND = f"scripts/prose_eval.py {CLEAR_FLAG}"
 

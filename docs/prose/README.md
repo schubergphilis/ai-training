@@ -33,33 +33,28 @@ script with its reason, so add the entry when you add the rule.
 ## Line breaks inside a paragraph
 
 Vale keeps the line breaks of a wrapped paragraph in the text it matches.
-A rule pattern with a literal space (`, and for`) misses the same words
-when the wrap puts a line break at that space, so a page passed or failed
-depending on where its lines wrapped (issue #371).
-`scripts/vale_linebreaks.py` rewrites each literal space in the patterns
-of the synced packages to `\s`, which matches a space or a line break.
-`mise run prose-sync` and `prose-eval-sync` run it after the fetch, and
-`prose`, `prose-extended`, `prose-eval` and `prose-metrics` run it first,
-so a package synced earlier gets the rewrite too. It changes the
-`tokens`, `exceptions` and `raw` lists of `existence` rules and the
-`swap` keys and `exceptions` of `substitution` rules. The House rules
-are written with `\s` from the start, and
-`tests/test_vale_linebreaks.py` checks that they stay so and that each
-rule fires on a hit split over two lines. `House.VerbTricolon` still has
-literal spaces: with `\s` it reports 137 lesson sentences, most of them
-noun lists, and what to do about that is open in issue #441.
+Since Vale 3.28.1, a space between words in a rule pattern (`, and for`)
+also matches a line break. A rule then finds the same words wherever the
+paragraph wraps ("Only a space between words matches a line wrap" in the
+release notes). Before that, a page passed or failed depending on where
+its lines wrapped (issue #371), and a script rewrote each literal space
+in the synced patterns to `\s` after every sync. Issue #795 removed it.
+`tests/test_vale_line_wraps.py` runs the pinned Vale on a rule with a
+literal space and on a few real rules, each with a hit split over two
+lines, so a Vale release without this behavior fails the tests.
 
-The exceptions written in this repository follow the same rule. A
+The exceptions written in this repository spell out the line break. A
 multi-word entry in `accept.txt` (`[Ii]t\sis`, `Learn\sPrompting`) and a
 phrase in a `TokenIgnores` pattern (`"significant\sharm"`) use `\s`
 between their words. The exception then applies where a paragraph wraps
-between them too (issue #453). `tests/test_vale_linebreaks.py` fails on an
+between them too (issue #453). Vale 3.30 still needs that `\s` in a
+`TokenIgnores` pattern. `tests/test_vale_line_wraps.py` fails on an
 entry or a pattern with a literal space, and runs each one split over
 two lines.
 
-Vale itself drops a match that crosses into an indented continuation
-line of a list item or a `>` line of a block quote, with `\s` or without
-it, so a phrase split there still passes.
+Vale 3.30 also reports a match that crosses into an indented
+continuation line of a list item or a `>` line of a block quote. Vale
+3.22 dropped such a match, so a phrase split there passed.
 
 ## Process for a package
 

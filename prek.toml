@@ -162,20 +162,10 @@ hooks = [
 # before the push. `mise run lint` runs the pre-commit stage, so these
 # don't run twice in `ci`.
 #
-# The two Vale hooks run the package check and the rewrite from the
-# `depends` of `mise run prose`, in the same order, and then Vale:
-# `prose-check-packages` stops when a package is not synced, and
-# `prose-widen` (scripts/vale_linebreaks.py) rewrites the synced rules to
-# match across a line break (issue #454). They don't run
-# `prose-check-configs`. The rewrite is local, takes well under a second and
-# changes nothing on a second run, so a checkout synced by a bare
-# `vale sync` gets the same result here as from `mise run prose`. The
-# rewritten files are gitignored, so the push sees no change to the tree.
-# The scripts are called directly, as the package check already is, rather
-# than through mise. Both hooks set `require_serial`, so prek runs one copy
-# of each at a time instead of one per batch of files, and the rewrite
-# replaces each rule file in one step, so a Vale run in the other hook never
-# reads a half-written rule.
+# The two Vale hooks run the package check from the `depends` of
+# `mise run prose`, and then Vale: `prose-check-packages` stops when a
+# package is not synced (issue #454). They don't run `prose-check-configs`.
+# The script is called directly rather than through mise.
 [[repos]]
 repo = "local"
 hooks = [
@@ -191,20 +181,18 @@ hooks = [
   {
     id = "vale",
     name = "vale (changed Markdown and MDX)",
-    entry = "sh -c 'scripts/prose_eval.py --check-packages .vale.ini .vale-extended.ini && scripts/vale_linebreaks.py .vale.ini .vale-extended.ini && vale --minAlertLevel=error \"$@\"' --",
+    entry = "sh -c 'scripts/prose_eval.py --check-packages .vale.ini .vale-extended.ini && vale --minAlertLevel=error \"$@\"' --",
     language = "system",
     stages = ["pre-push"],
-    require_serial = true,
     files = '\.mdx?$',
     exclude = '^(site/examples/|docs/prose/reports/|CLAUDE\.md$|CODE_OF_CONDUCT\.md$)',
   },
   {
     id = "vale-yaml",
     name = "vale (changed data YAML)",
-    entry = "sh -c 'scripts/prose_eval.py --check-packages .vale.ini .vale-extended.ini && scripts/vale_linebreaks.py .vale.ini .vale-extended.ini && vale --minAlertLevel=error --ext=.md \"$@\"' --",
+    entry = "sh -c 'scripts/prose_eval.py --check-packages .vale.ini .vale-extended.ini && vale --minAlertLevel=error --ext=.md \"$@\"' --",
     language = "system",
     stages = ["pre-push"],
-    require_serial = true,
     files = '^site/src/data/.*\.yaml$',
   }
 ]
