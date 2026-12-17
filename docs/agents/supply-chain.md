@@ -29,7 +29,11 @@ approves.
   after editing the version, and never a range. The prek hooks and
   `mise run spell` run `markdownlint-cli2`, `@commitlint/*` and `cspell`
   from `site/node_modules/.bin`, so `site-install-frozen` (part of
-  `mise run setup`) comes before `lint` and `spell`. `@playwright/test` is the one
+  `mise run setup`) comes before `lint` and `spell`. `require-setup`, a
+  `depends` of those tasks, runs `scripts/check_setup.py node`: it compares
+  the version in each installed `package.json` with `site/bun.lock`,
+  without network, and names `mise run setup` when a pull brought a lock
+  bump that the install doesn't have yet (#824). `@playwright/test` is the one
   Playwright package (the screenshot script imports `chromium` from it
   too).
 - `site/package.json` sets `"trustedDependencies": []`, so bun runs no
@@ -51,6 +55,14 @@ approves.
   exact-pinned. Use `mise run py-install` when deliberately changing it,
   and commit the result. The group also holds the Python tools that the
   `prek.toml` hooks run from `.venv` (see the `prek.toml` bullet below).
+  `py-install-frozen` passes `--python` with the path of the pinned
+  `python3`, so it replaces a `.venv` built with an older pin. `uv sync`
+  without it keeps any `.venv` that satisfies `requires-python`.
+  `require-py-setup`, a `depends` of `lint`, runs
+  `scripts/check_setup.py python`: it compares the Python version of
+  `.venv` with the pinned `python3` and runs the same `uv sync` with
+  `--check --offline`, and names `mise run setup` when either differs
+  (#824).
 - `mise run site-audit` (`bun audit`) must be clean. Fix an advisory in a
   *transitive* package with the `overrides` block in `site/package.json`.
 - `mise run vuln` (osv-scanner) must be clean. The task scans `uv.lock`
