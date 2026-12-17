@@ -24,8 +24,9 @@ jobs:
     # repo, and none of the Pages write scopes below belong to it.
     permissions:
       contents: read
-    # This job only builds the site (`site-install-frozen`, `site-build`;
-    # both bun-only, neither has `depends`), so only bun is installed. The
+    # This job only builds the site (`site-install-frozen`, `site-build`),
+    # so it installs bun, and python for scripts/check_setup.py, which
+    # `require-setup` (a `depends` of `site-build`) runs. The
     # `install_args` below limits what mise-action installs, and this env
     # stops `mise run` from auto-installing every other [tools] entry
     # before a task. A task that needs a missing tool then fails instead
@@ -49,8 +50,8 @@ jobs:
           # together (docs/agents/mise-refresh.md).
           version: 2026.12.5
           sha256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
-          # Only bun (see the job-level env for the other half).
-          install_args: bun
+          # Only bun and python (see the job-level env for the other half).
+          install_args: bun python
           install: true
           cache: true
 
