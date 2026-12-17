@@ -358,7 +358,7 @@ for the learner's reference like any other `Predict`.
 own machine, and the `Predict` answer must match there. A stock Mac's
 `python3` is 3.9, and a fixture that needs anything newer breaks the lesson
 there. `.mise.toml` pins both the current Python and the 3.9 floor
-(`python = ["3.14.7", "3.9.25"]`), each locked in `mise.lock`. The
+(`python = ["3.15.2", "3.9.25"]`), each locked in `mise.lock`. The
 `examples` task runs every fixture twice, on `python3` (the current pin)
 and on `python3.9`, and asserts the same stdout for both. Fixtures use the
 standard library only. A `foundations` or `safety` lesson asks the learner

@@ -41,7 +41,7 @@ shellcheck = "0.12.0"
 # every fixture must print the lesson's answer there too, and the runner
 # executes each fixture on both. Pinned here rather than fetched by uv at
 # task time so mise.lock holds its checksum like every other tool.
-python = ["3.14.10", "3.9.25"]
+python = ["3.15.2", "3.9.25"]
 # Installs the pinned Python dev tools (ruff, basedpyright, pytest) from
 # uv.lock into .venv (`mise run py-install-frozen`).
 uv = "0.13.13"
