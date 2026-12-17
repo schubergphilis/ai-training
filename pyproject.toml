@@ -25,7 +25,7 @@ dev = [
   # hooks so uv.lock holds their hashes (prek.toml header, #823).
   "mdformat==1.0.0",
   "mdformat-gfm==1.0.0",
-  "mdformat-frontmatter==2.1.2",
+  "mdformat-frontmatter==2.2.0",
 ]
 
 [tool.uv]
